@@ -1,68 +1,61 @@
-import express from "express";
-import pool from "./db.js";
+
+import 'dotenv/config';
+import express from 'express';
+import multer from 'multer';
+import cors from 'cors';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import authRoutes from './routes/auth.routes.js';
+import usersRoutes from './routes/users.routes.js';
+import topicsRoutes from './routes/topics.routes.js';
+import indicatorsRoutes from './routes/indicators.routes.js';
+import assignmentsRoutes from './routes/assignments.routes.js';
+import evaluateeRoutes from './routes/evaluatee.routes.js';
+import committeeRoutes from './routes/committee.routes.js';
+import dashboardRoutes from './routes/dashboard.routes.js';
+import reportRoutes from './routes/report.routes.js';
+
 const app = express();
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+app.use(cors());
 app.use(express.json());
-const PORT = 3000;
 
+// เปิดโฟลเดอร์ uploads
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
+// เชื่อมต่อ Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/users', usersRoutes);
+app.use('/api/topics', topicsRoutes);
+app.use('/api/indicators', indicatorsRoutes);
+app.use('/api/assignments', assignmentsRoutes);
+app.use('/api/evaluatee', evaluateeRoutes);
+app.use('/api/committee', committeeRoutes);
+app.use('/api/dashboard', dashboardRoutes);
+app.use('/api/report', reportRoutes);
 
-app.post('/evaluatees',async (req,res)=>{
-    try{
-        const{name,department} = req.body;
-        const [result] = await pool.query(
-            'INSERT INTO evalutees (name,department) VALUES (?,?)',
-            [name,department]
-        );
-        res.status(201).json({message:"เพิ่มข้อมูลแล้ว",id:result.insertId});
-    }catch(err){
-        res.status(500).json({
-            status: "Server Error",
-            message: err.message
-        })
-    }
-})
-
-
-app.get("/evaluatees",async (req,res)=>{
-    try{
-        const [rows] = await pool.query('SELECT * FROM evalutees');
-        res.status(200).json(rows);
-    }catch(err){
-        res.status(500).json({
-            status: "Server Error",
-            message: err.message
+// จัดการ Error จากการอัปโหลด
+app.use((err, req, res, next) => {
+    if (err instanceof multer.MulterError) {
+        return res.status(413).json({
+            status: 'error',
+            message: 'ไฟล์ต้องมีขนาดไม่เกิน 20 MB',
+            data: null
         });
     }
-});
 
-app.get("/evaluatees/:id",async(req,res)=>{
-    const id = Number(req.params.id);
-    try{
-        const [rows] = await pool.query(
-            'SELECT * FROM evalutees WHERE id = ?',
-            id
-        );
-        if(rows.length === 0){
-            res.status(404).json({message:"ไม่พบข้อมูล"});
-        } else {
-            res.status(200).json(rows[0]);
-        }
-    }catch(err){
-        res.status(500).json({
-            status: "Server Error",
-            message: err.message
+    if (err.message === 'รับเฉพาะไฟล์ PDF, JPG, PNG') {
+        return res.status(400).json({
+            status: 'error',
+            message: err.message,
+            data: null
         });
     }
+
+    next(err);
 });
 
-app.get("/health",(req,res)=>{
-    res.status(200).json({
-        status: "OK",
-        message: "Server is running"
-    });
-})
-
-
-app.listen(PORT, (()=>{
-    console.log(`Server is running on http://localhost:${PORT}`);
-}));
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log('Server running'));
